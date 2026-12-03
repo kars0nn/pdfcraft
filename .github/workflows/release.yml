@@ -1,61 +1,128 @@
-name: Release
+name: Managed Windows packages
 
 on:
-  # A nightly dry run on main: every release build except macOS, nothing signed or released
-  # (craft-common-actions release.yml `dry-run`). Finds release-only breakage before release day.
-  schedule:
-    - cron: "20 2 * * *"
   push:
-    branches: [release]
+    branches: [main]
+    tags: ['managed-v*']
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version override for a test run, e.g. 0.2.0-rc.1 (empty: Cargo.toml)"
-        type: string
-        default: ""
 
 permissions:
-  contents: write
-  packages: write
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  # Regenerates contributors/contributors.json for the release commit; every build bundles it.
-  credits:
+  package:
+    if: github.repository == 'kars0nn/pdfcraft'
+    runs-on: windows-2025
+    timeout-minutes: 150
+    env:
+      EXPECTED_PUBLISHER: ${{ vars.WINDOWS_SIGNER_NAME }}
+      CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+      CRAFT_FONTS_REQUIRED: '1'
+      CRAFT_I18N_DIR: ${{ github.workspace }}/craft-i18n
+      CRAFT_I18N_REQUIRED: '1'
+      PDFCRAFT_BUILD_SHA: ${{ github.sha }}
+      PDFCRAFT_REQUIRE_WINRES: '1'
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: craft-fonts
+          persist-credentials: false
+      - name: Read translation revision
+        id: i18n
+        run: |
+          $rev = (Get-Content -Raw craft-i18n.rev).Trim()
+          if ($rev -notmatch '^[a-f0-9]{40}$') { throw 'Invalid craft-i18n revision' }
+          "ref=$rev" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: storytold/craft-i18n
+          ref: ${{ steps.i18n.outputs.ref }}
+          path: craft-i18n
+          persist-credentials: false
+      - name: Build the Windows x64 binaries
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup override set 1.95.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --locked -p pdfcraft -p pdfcraft-cli --target x86_64-pc-windows-msvc
+      - name: Install WiX
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'wix-tools'
+          dotnet tool install --tool-path $tools wix --version 5.0.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tools >> $env:GITHUB_PATH
+      - name: Sign release executables
+        if: startsWith(github.ref, 'refs/tags/managed-v')
+        env: &signer
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_CERT_PROFILE: ${{ secrets.AZURE_CERT_PROFILE }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:EXPECTED_PUBLISHER)) { throw 'Set WINDOWS_SIGNER_NAME before creating a signed release' }
+          $bin = 'target/x86_64-pc-windows-msvc/release'
+          ./packaging/windows/sign.ps1 -Required -Files "$bin/pdfcraft.exe","$bin/pdfcraft-cli.exe"
+      - name: Build and verify the MSI and portable ZIP
+        run: ./packaging/windows/package.ps1 -Arch x64 -SkipBuild
+      - name: Sign and verify release packages
+        if: startsWith(github.ref, 'refs/tags/managed-v')
+        env: *signer
+        run: |
+          $msi = (Get-Item dist/release/*.msi).FullName
+          ./packaging/windows/sign.ps1 -Required -Files $msi
+          $unpack = Join-Path $env:RUNNER_TEMP 'verify-portable'
+          Expand-Archive (Get-Item dist/release/*-portable.zip).FullName $unpack
+          foreach ($file in @($msi) + @(Get-ChildItem $unpack -Recurse -Filter *.exe | ForEach-Object FullName)) {
+            $s = Get-AuthenticodeSignature -LiteralPath $file
+            if ($s.Status -ne 'Valid' -or !$s.TimeStamperCertificate) { throw "Invalid or untimestamped signature on $file" }
+            $publisher = $s.SignerCertificate.GetNameInfo('SimpleName', $false)
+            if ($publisher -ne $env:EXPECTED_PUBLISHER) { throw "Unexpected signer on ${file}: $publisher" }
+          }
+      - name: Test the MSI installation and removal
+        run: |
+          $msi = (Get-Item dist/release/*.msi).FullName
+          $dir = Join-Path $env:RUNNER_TEMP 'managed-install'
+          $args = "/i `"$msi`" /qn /norestart INSTALLFOLDER=`"$dir`" INSTALLDESKTOPSHORTCUT=0"
+          $p = Start-Process msiexec -ArgumentList $args -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Install failed with $($p.ExitCode)" }
+          try {
+            $version = & (Join-Path $dir 'pdfcraft-cli.exe') --version
+            if ($LASTEXITCODE -or $version -notcontains 'Contact your IT help desk for PdfCraft support and updates.') { throw 'Installed CLI did not report managed support information' }
+          } finally {
+            $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+            if ($p.ExitCode -ne 0 -or (Test-Path "$dir/pdfcraft.exe")) { throw 'Uninstall failed' }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: PdfCraft-Managed-windows-x64
+          if-no-files-found: error
+          path: |
+            dist/release/*.msi
+            dist/release/*-portable.zip
+
+  publish:
+    if: github.repository == 'kars0nn/pdfcraft' && startsWith(github.ref, 'refs/tags/managed-v')
+    needs: package
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pull-requests: read
-    uses: storytold/craft-common-actions/.github/workflows/refresh-contributors.yml@main
-  release:
-    needs: credits
-    # Intentionally tracked at @main (not SHA-pinned) so org-wide CI improvements, security fixes, and build optimizations propagate without PR churn across all craftapp repos.
-    uses: storytold/craft-common-actions/.github/workflows/release.yml@main
-    with:
-      dry-run: ${{ github.event_name == 'schedule' }}
-      app-name: pdfcraft
-      app-title: PdfCraft
-      macos-runner: macos-15
-      macos-split-build: true
-      craft-fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83
-      version: ${{ inputs.version }}
-      contributors-artifact: ${{ needs.credits.outputs.artifact-name }}
-    secrets:
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-      AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-      AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-      AZURE_CERT_PROFILE: ${{ secrets.AZURE_CERT_PROFILE }}
-      LINUX_SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
-      ARTCRAFT_SERVICES_DISPATCH_TOKEN: ${{ secrets.ARTCRAFT_SERVICES_DISPATCH_TOKEN }}
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: PdfCraft-Managed-windows-x64
+          path: packages
+      - name: Publish the signed MSI and portable ZIP to the fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" packages/*.msi packages/*-portable.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "PdfCraft Managed $GITHUB_REF_NAME" --notes "Signed Windows x64 packages for PdfCraft Managed."
