@@ -44,7 +44,7 @@ function Assert-NoRow([string] $Sql, [string] $What) {
 if ($LASTEXITCODE -ne 0) { throw 'Dual-scope installer contract failed.' }
 $Installer.UILevel = 2
 $manufacturer = Read-Row 'SELECT `Value` FROM `Property` WHERE `Property` = ''Manufacturer''' 1
-Assert-Equal $manufacturer[0] 'kars0nn' 'MSI manufacturer'
+Assert-Equal $manufacturer[0] 'PdfCraft Managed' 'MSI manufacturer'
 Assert-NoRow 'SELECT `Value` FROM `Property` WHERE `Property` = ''ARPURLINFOABOUT''' 'external product page'
 Assert-NoRow 'SELECT `Value` FROM `Property` WHERE `Property` = ''ARPURLUPDATEINFO''' 'external update page'
 

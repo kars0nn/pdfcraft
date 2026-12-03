@@ -72,7 +72,7 @@ fn main() {
     res.set_icon(build_channel::windows_icon_path(nightly))
         .set_manifest(windows_manifest::WINDOWS_MANIFEST)
         .set("ProductName", if nightly { "PdfCraft Nightly" } else { "PdfCraft Managed" })
-        .set("CompanyName", "kars0nn")
+        .set("CompanyName", "PdfCraft Managed")
         .set("FileDescription", if nightly { "PdfCraft Nightly PDF workbench" } else { "PdfCraft PDF workbench" })
         .set("LegalCopyright", "Copyright (c) the PdfCraft contributors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "pdfcraft.exe")
