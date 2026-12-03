@@ -41,6 +41,7 @@ fn extra_forbidden_roots() -> Vec<PathBuf> {
     {
         for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(base) = non_empty_abs_env(key) {
+                roots.push(base.join("Managed").join("PdfCraft"));
                 roots.push(base.join("ArtCraft").join("PdfCraft"));
             }
         }
