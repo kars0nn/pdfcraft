@@ -9,15 +9,6 @@
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
-/// PdfCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.pdfcraft.png")),
-    accent: Some([0xb7, 0x02, 0x28]),
-    ..craft::update::suite::PDFCRAFT
-};
-
 /// PdfCraft as the framework's services know it (the host, About, recovery).
 pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "pdfcraft", name: "PdfCraft", version: env!("CARGO_PKG_VERSION") };
 
@@ -66,13 +57,11 @@ pub use redact_ui::{HiddenDraft, RedactPrefs, SearchDraft as RedactSearchDraft, 
 pub use tab_group::{TabGroup, TabGroupColor, TabGroupId};
 pub mod i18n;
 pub mod viewer_prefs;
-// PLAN: the lead adds `mod notices; mod icons; mod brand; mod colour_picker; pub mod fonts;` here, and `pub mod settings;` in app.rs, at combine (L-212).
+// PLAN: the lead adds `mod notices; mod icons; mod colour_picker; pub mod fonts;` here, and `pub mod settings;` in app.rs, at combine (L-212).
 
 use pdfcraft_engine::{DocId, Session};
 
 pub use app::AppServices;
-#[cfg(not(target_arch = "wasm32"))]
-pub use app::UpdateSource;
 pub use canvas::DocView;
 
 /// Smallest window the shell is laid out for, in egui points (logical pixels, so the OS scale
@@ -88,7 +77,6 @@ pub use workflows::js_dialogs::JsDialog;
 pub use workflows::ocr_verify::{OcrVerify, Phase};
 
 mod app;
-pub(crate) mod brand;
 pub(crate) mod colour_picker;
 pub(crate) mod credits_data;
 pub mod fonts;
@@ -400,11 +388,6 @@ pub struct PdfCraftApp {
     /// The border new Fill & Sign text starts each launch with, kept across launches: what Make
     /// Current Properties Default last took from typed text (none at first).
     pub fill_text_default: fill_sign::TextBorder,
-    /// The update check, its prompt and the self-update.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) updater: craft::update::updater::Updater,
-    /// The desktop app asks for a newer release once it has started (Preferences permitting).
-    pub(crate) startup_check: bool,
     /// Lists the Print dialog's printers in the background (the desktop app sets it; see
     /// [`PrinterSource`]).
     pub printer_source: Option<PrinterSource>,
@@ -451,9 +434,6 @@ pub struct PdfCraftApp {
     session_keeper: craft::platform::session::SessionKeeper,
     /// Preferences: reload a document when its file changes on disk (#431).
     pub reload_changed_files: bool,
-    /// Preferences: ask for a newer release when the desktop app starts (#5737). Off, the app
-    /// asks only from Help ▸ Check for updates.
-    pub update_check_at_start: bool,
     /// Optional host cleanup invoked once in `eframe::App::on_exit` (e.g. Nightly session record).
     pub at_exit: Option<Box<dyn FnOnce()>>,
     /// Native launch time, consumed after the first UI pass for startup diagnostics.
@@ -770,8 +750,6 @@ pub struct PdfCraftApp {
     /// host's file), held while a prompt, dialog or open is under way so that they don't take its
     /// place.
     pub(crate) startup_files: Vec<(String, std::sync::Arc<[u8]>)>,
-    /// The home screen's community card was closed; it comes back next launch (not remembered).
-    pub community_card_closed: bool,
     /// A document asked to open this address; the user hasn't answered yet (#90, #91).
     pub pending_link: Option<PendingLink>,
     /// A document just opened asks for its window to fit its first page or to be centred

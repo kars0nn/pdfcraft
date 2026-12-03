@@ -1,5 +1,9 @@
 # Vendored crates
 
+## craft-pkcs7
+
+The signature library comes from [craft-libs at `6afe03f`](https://github.com/storytold/craft-libs/tree/6afe03f5b6de3c288ddcd3dbf0bb0320a2b20ca8/crates/pkcs7). Its upstream manifest pins a release candidate affected by CVE-2023-49092. This copy uses `rsa` 0.10.0 with its renamed public key type and spells out the inherited workspace settings. Switch back to the Git dependency when its manifest supports a patched release.
+
 ## edit-session
 
 Document Properties uses the dependency-free draft state machine from

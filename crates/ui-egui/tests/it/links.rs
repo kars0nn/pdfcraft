@@ -1,6 +1,7 @@
 //! Community links: the About dialog shows the credits, and the home screen's community card
 //! closes for the run.
 
+use crate::support::AppHarness as _;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pdfcraft_ui_egui::PdfCraftApp;
@@ -20,16 +21,14 @@ fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, P
 }
 
 #[test]
-fn home_community_card_closes_for_this_run() {
+fn home_offers_local_support_without_community_links() {
     let mut h = harness(|_| {});
-    h.get_by_role_and_label(egui::accesskit::Role::Group, "Join the ArtCraft community");
-    h.get_by_role_and_label(egui::accesskit::Role::Group, "Join the ArtCraft community").get_by_label("Close").click();
-    h.run_steps(2);
-    assert!(h.state().community_card_closed);
-    assert!(h.query_by_label("Join the ArtCraft community").is_none());
-    assert!(h.query_by_label("Join our Discord").is_none());
-    // Not remembered: a fresh app shows the card again.
-    assert!(!crate::control::new_app().community_card_closed);
+    for label in ["Discord", "Join our Discord", "Join the ArtCraft community", "PdfCraft web page"] {
+        assert!(h.query_by_label(label).is_none());
+    }
+    assert!(h.execute("help.contact_it"));
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Contact your IT help desk").is_some());
 }
 
 /// Runs frames until the node labelled `label` exists and has stopped moving, then returns it. A table row is named by

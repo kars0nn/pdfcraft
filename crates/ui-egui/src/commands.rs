@@ -452,11 +452,6 @@ impl PdfCraftApp {
                     self.notify_tr("Security will be removed when you save");
                 }
             }
-            link if pdfcraft_engine::links::for_command(link).is_some() => {
-                if let Some(l) = pdfcraft_engine::links::for_command(link) {
-                    self.open_url(l.url);
-                }
-            }
             "app.preferences" => self.open_preferences(),
             "protect.remove_hidden" => self.open_remove_hidden(),
             "print.dialog" => self.open_print(),
@@ -475,7 +470,7 @@ impl PdfCraftApp {
             "optimize.reduce" => self.reduce_file_size(ctx),
             "help.shortcuts" => self.open_shortcuts(ctx),
             "help.about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
-            "help.check_updates" => self.check_for_updates(),
+            "help.contact_it" => self.notify_tr("Contact your IT help desk for PdfCraft support and updates."),
             _ => return None,
         }
         Some(true)
