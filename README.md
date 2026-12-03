@@ -36,7 +36,7 @@
 
 ## Support
 
-This managed build is based on PdfCraft by the ArtCraft team. For help, open **Help → Contact IT**.
+FM Financial maintains this build, based on PdfCraft by the ArtCraft team. For help, open **Help → Contact IT**.
 If the window freezes at startup, IT can [collect a Windows startup log](docs/windows-renderer-startup.md#if-the-window-freezes-at-startup).
 
 ## Highlights
@@ -400,7 +400,7 @@ The summary is in **[ROADMAP.md](ROADMAP.md)**; the full assessment by dimension
 
 ## Downloads
 
-Ask your IT help desk for the approved Windows MSI. IT deploys new versions of this build. The desktop application has no built-in software updater.
+Ask the FM Financial IT help desk for the approved Windows MSI. IT deploys new versions of this build. The desktop application has no built-in software updater.
 
 ## License and credits
 

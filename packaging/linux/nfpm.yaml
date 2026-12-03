@@ -15,7 +15,7 @@ release: ${RELEASE}
 section: graphics
 priority: optional
 maintainer: ${PDFCRAFT_MAINTAINER}
-vendor: kars0nn
+vendor: FM Financial
 homepage: https://github.com/kars0nn/pdfcraft
 license: MIT OR Apache-2.0
 description: |-

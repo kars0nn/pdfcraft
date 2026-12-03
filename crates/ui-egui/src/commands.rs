@@ -470,7 +470,7 @@ impl PdfCraftApp {
             "optimize.reduce" => self.reduce_file_size(ctx),
             "help.shortcuts" => self.open_shortcuts(ctx),
             "help.about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
-            "help.contact_it" => self.notify_tr("Contact your IT help desk for PdfCraft support and updates."),
+            "help.contact_it" => self.notify_tr("Contact the FM Financial IT help desk for PdfCraft support and updates."),
             _ => return None,
         }
         Some(true)

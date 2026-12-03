@@ -28,7 +28,7 @@ fn home_offers_local_support_without_community_links() {
     }
     assert!(h.execute("help.contact_it"));
     h.run_steps(3);
-    assert!(h.query_by_label_contains("Contact your IT help desk").is_some());
+    assert!(h.query_by_label_contains("Contact the FM Financial IT help desk").is_some());
 }
 
 /// Runs frames until the node labelled `label` exists and has stopped moving, then returns it. A table row is named by

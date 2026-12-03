@@ -7,7 +7,7 @@ use crate::PdfCraftApp;
 fn info() -> AboutInfo {
     AboutInfo::new(
         "PdfCraft",
-        tl!("Based on PdfCraft by the ArtCraft team. For support and updates, contact your IT help desk."),
+        tl!("Based on PdfCraft by the ArtCraft team. For support and updates, contact the FM Financial IT help desk."),
         pdfcraft_engine::build_info::version(),
     )
     .built_with("Rendering: hayro (bootstrap) · UI: egui · Icons: Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)")
